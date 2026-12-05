@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}RENOISE Studio — Khử Nhiễu Giọng Nói{% endblock %}</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Font Awesome 6 Free CDN -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#090D16',
+              panel: '#111827',
+              card: '#161F30',
+              border: '#233046',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #090D16;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.08), transparent 36%),
+        radial-gradient(circle at 85% 0%, rgba(56, 189, 248, 0.08), transparent 32%);
+      min-height: 100vh;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0B111E; }
+    ::-webkit-scrollbar-thumb { background: #263349; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #374969; }
+  </style>
+</head>
+<body class="font-sans text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#090D16]/85 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <a href="/" class="flex items-center gap-3 group">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/20 transition-transform group-hover:scale-105">
+          <i class="fa-solid fa-wave-square text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-lg font-extrabold tracking-tight text-white">RENOISE</span>
+            <span class="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+              48kHz MVC
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Khử nhiễu giọng nói &amp; tách tạp âm</p>
+        </div>
+      </a>
+
+      <nav class="flex items-center gap-1.5 sm:gap-2">
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors {% if active_page == 'studio' %}bg-slate-800 text-white shadow-sm{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}"
+        >
+          <i class="fa-solid fa-sliders text-xs"></i>
+          <span>Studio</span>
+        </a>
+        <a
+          href="/history"
+          class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors {% if active_page == 'history' %}bg-slate-800 text-white shadow-sm{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}"
+        >
+          <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+          <span>Lịch sử</span>
+        </a>
+      </nav>
+
+      <div class="hidden items-center gap-2 md:flex">
+        {% if clearvoice_installed %}
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+            <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            ClearVoice AI Ready
+          </span>
+        {% else %}
+          <span
+            title="ClearVoice chưa được cài đặt — đang sẵn sàng chế độ Spectral Gate DSP 48K"
+            class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300"
+          >
+            <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+            DSP Ready (ClearVoice chưa cài)
+          </span>
+        {% endif %}
+
+        {% if ffmpeg_available %}
+          <span class="rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-1 font-mono text-[11px] text-slate-300">
+            FFmpeg OK
+          </span>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="mt-12 border-t border-slate-800/70 py-6 text-center text-xs text-slate-500">
+    <div class="mx-auto flex max-w-7xl items-center justify-center px-4 sm:px-6 lg:px-8">
+      <p class="font-mono text-slate-500">MossFormer2_SE_48K • Spectral Gate DSP</p>
+    </div>
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

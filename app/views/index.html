@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+
+{% block title %}RENOISE Studio — Khử Nhiễu Âm Thanh 48kHz{% endblock %}
+
+{% block content %}
+<!-- Hero Banner -->
+<section class="mb-7 flex flex-col justify-between gap-4 rounded-2xl border border-slate-800/90 bg-gradient-to-r from-[#111827] via-[#131D2F] to-[#0F172A] p-5 sm:flex-row sm:items-center sm:p-6">
+  <div class="space-y-1.5">
+    <div class="inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
+      <i class="fa-solid fa-headphones-simple"></i>
+      <span>Phòng thu lọc tạp âm trực tuyến</span>
+    </div>
+    <h1 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+      Khử Nhiễu Giọng Nói &amp; Tách Tạp Âm
+    </h1>
+    <p class="max-w-2xl text-sm text-slate-400">
+      Tải lên file ghi âm hoặc thu trực tiếp từ micro, xử lý bằng mô hình học sâu
+      <span class="font-mono text-emerald-300">MossFormer2_SE_48K</span> hoặc bộ lọc phổ
+      <span class="font-mono text-cyan-300">Spectral DSP</span>, và nghe so sánh A/B theo thời gian thực.
+    </p>
+  </div>
+
+  {% if not clearvoice_installed %}
+  <div class="shrink-0 rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-xs text-amber-200/90 sm:max-w-xs">
+    <p class="font-semibold text-amber-300">Chế độ chạy nhanh Spectral DSP</p>
+    <p class="mt-1 leading-relaxed text-slate-400">
+      Môi trường hiện tại chưa cài <code class="font-mono text-amber-200">clearvoice</code>.
+      App tự động sử dụng bộ lọc <span class="font-mono text-cyan-300">Spectral_DSP_48K</span>
+      hoặc chạy AI khi bạn cài <code class="font-mono text-slate-200">pip install clearvoice</code>.
+    </p>
+  </div>
+  {% endif %}
+</section>
+
+<!-- Main Workspace Grid -->
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+  <!-- LEFT COLUMN: Upload + Mic + Model Controls -->
+  <div class="space-y-6 lg:col-span-5">
+    <form id="denoise-form" class="space-y-5 rounded-2xl border border-slate-800 bg-[#111827]/90 p-5 shadow-xl shadow-black/20">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">1. Nguồn âm thanh đầu vào</h2>
+        <span class="font-mono text-[11px] text-slate-400">Tối đa {{ max_upload_mb }} MB</span>
+      </div>
+
+      <!-- Dropzone -->
+      <div
+        id="drop-zone"
+        class="group relative flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-slate-900/60 px-4 py-7 text-center transition-all hover:border-emerald-400/70 hover:bg-slate-900"
+      >
+        <input
+          id="audio-file-input"
+          name="file"
+          type="file"
+          accept=".wav,.mp3,.flac,.ogg,.m4a,.webm,audio/*"
+          class="hidden"
+        />
+        <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-800 text-emerald-400 transition-transform group-hover:scale-110">
+          <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-200">Kéo thả file vào đây hoặc bấm để chọn</p>
+        <p class="mt-1 font-mono text-xs text-slate-400">.WAV • .MP3 • .M4A • .FLAC • .OGG • .WEBM</p>
+      </div>
+
+      <!-- Selected File Pill -->
+      <div
+        id="selected-file-box"
+        class="hidden items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5"
+      >
+        <div class="min-w-0">
+          <p id="selected-file-name" class="truncate text-sm font-semibold text-emerald-200"></p>
+          <p id="selected-file-meta" class="font-mono text-xs text-emerald-300/80"></p>
+        </div>
+        <button
+          id="clear-file-btn"
+          type="button"
+          class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+          title="Bỏ chọn file"
+        >
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <!-- Quick Microphone Recorder -->
+      <div class="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-3.5 py-2.5">
+        <div class="flex items-center gap-2.5">
+          <span id="mic-dot" class="h-2.5 w-2.5 rounded-full bg-slate-600"></span>
+          <div>
+            <p class="text-xs font-semibold text-slate-200">Thu âm trực tiếp từ Micro</p>
+            <p id="mic-status-text" class="font-mono text-[11px] text-slate-400">Sẵn sàng thu âm thử</p>
+          </div>
+        </div>
+        <button
+          id="record-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-200"
+        >
+          <i id="record-btn-icon" class="fa-solid fa-microphone text-xs"></i>
+          <span id="record-btn-label">Ghi âm</span>
+        </button>
+      </div>
+
+      <!-- Model Selection -->
+      <div class="space-y-2.5 pt-1">
+        <h2 class="text-base font-bold text-white">2. Chọn mô hình khử nhiễu</h2>
+        <div class="space-y-2">
+          {% for model in models %}
+          <label
+            class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3 transition hover:border-slate-600 has-[:checked]:border-emerald-500/60 has-[:checked]:bg-emerald-500/10"
+          >
+            <input
+              type="radio"
+              name="model_name"
+              value="{{ model.id }}"
+              class="mt-1 h-4 w-4 accent-emerald-400"
+              {% if model.recommended %}checked{% endif %}
+            />
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-bold text-slate-100">{{ model.name }}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="rounded-md bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-medium text-cyan-300">
+                    {{ model.badge }}
+                  </span>
+                  {% if not model.available %}
+                  <span class="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                    Cần cài ClearVoice
+                  </span>
+                  {% endif %}
+                </div>
+              </div>
+              <p class="mt-1 text-xs leading-relaxed text-slate-400">{{ model.description }}</p>
+            </div>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Strength & Auto-Fallback -->
+      <div class="space-y-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
+        <div>
+          <div class="mb-1.5 flex items-center justify-between text-xs">
+            <label for="strength-slider" class="font-semibold text-slate-200">
+              Cường độ lọc tạp âm (Spectral DSP)
+            </label>
+            <span id="strength-value" class="font-mono font-semibold text-emerald-300">75%</span>
+          </div>
+          <input
+            id="strength-slider"
+            name="strength"
+            type="range"
+            min="0.1"
+            max="1.0"
+            step="0.05"
+            value="0.75"
+            class="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-slate-700 accent-emerald-400"
+          />
+        </div>
+
+        <label class="flex cursor-pointer items-center justify-between gap-3 text-xs text-slate-300">
+          <span>Tự động chuyển sang Spectral DSP nếu chưa cài ClearVoice</span>
+          <input
+            id="auto-fallback-checkbox"
+            name="auto_fallback"
+            type="checkbox"
+            checked
+            class="h-4 w-4 rounded accent-emerald-400"
+          />
+        </label>
+      </div>
+
+      <!-- Submit Button & Progress Banner -->
+      <button
+        id="submit-btn"
+        type="submit"
+        class="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <i id="submit-idle-icon" class="fa-solid fa-wand-magic-sparkles"></i>
+        <i id="submit-spinner" class="fa-solid fa-spinner fa-spin hidden"></i>
+        <span id="submit-btn-text">Bắt Đầu Khử Nhiễu</span>
+      </button>
+
+      <div id="status-banner" class="hidden rounded-xl border px-3.5 py-2.5 text-xs"></div>
+    </form>
+  </div>
+
+  <!-- RIGHT COLUMN: A/B Studio Comparator + Telemetry + Recent History -->
+  <div class="space-y-6 lg:col-span-7">
+    <!-- A/B Comparator Card -->
+    <section class="rounded-2xl border border-slate-800 bg-[#111827]/90 p-5 shadow-xl shadow-black/20">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white">So Sánh Âm Thanh A / B</h2>
+          <p id="active-job-subtitle" class="text-xs text-slate-400">
+            Chọn hoặc tải lên một bản thu để kiểm tra sóng âm và nghe thử trước/sau.
+          </p>
+        </div>
+
+        <!-- A/B Toggle Switch -->
+        <div class="inline-flex rounded-xl border border-slate-700/80 bg-slate-900 p-1">
+          <button
+            id="ab-btn-before"
+            type="button"
+            disabled
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 transition disabled:opacity-40"
+          >
+            A • Gốc (Nhiễu)
+          </button>
+          <button
+            id="ab-btn-after"
+            type="button"
+            disabled
+            class="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-400 transition disabled:opacity-40"
+          >
+            B • Đã Khử Nhiễu
+          </button>
+        </div>
+      </div>
+
+      <!-- Waveform Visualizers -->
+      <div class="space-y-3 rounded-xl border border-slate-800/90 bg-[#0B101B] p-4">
+        <div>
+          <div class="mb-1 flex items-center justify-between text-[11px]">
+            <span class="font-semibold text-amber-300/90">Sóng âm gốc (Input)</span>
+            <span id="meta-before-badge" class="font-mono text-slate-400">--</span>
+          </div>
+          <canvas
+            id="waveform-before"
+            height="72"
+            class="h-[72px] w-full cursor-pointer rounded-lg bg-slate-900/70"
+          ></canvas>
+        </div>
+
+        <div>
+          <div class="mb-1 flex items-center justify-between text-[11px]">
+            <span class="font-semibold text-emerald-300">Sóng âm sau khử nhiễu (Output)</span>
+            <span id="meta-after-badge" class="font-mono text-slate-400">--</span>
+          </div>
+          <canvas
+            id="waveform-after"
+            height="72"
+            class="h-[72px] w-full cursor-pointer rounded-lg bg-slate-900/70"
+          ></canvas>
+        </div>
+
+        <!-- Transport Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <div class="flex items-center gap-3">
+            <button
+              id="play-pause-btn"
+              type="button"
+              disabled
+              class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none"
+              title="Phát / Tạm dừng"
+            >
+              <i id="icon-play" class="fa-solid fa-play translate-x-0.5 text-sm"></i>
+              <i id="icon-pause" class="fa-solid fa-pause hidden text-sm"></i>
+            </button>
+
+            <div>
+              <div class="font-mono text-sm font-semibold text-white">
+                <span id="time-current">00:00</span>
+                <span class="text-slate-500">/</span>
+                <span id="time-total">00:00</span>
+              </div>
+              <p id="active-track-label" class="text-[11px] text-slate-400">Chưa nạp audio</p>
+            </div>
+          </div>
+
+          <a
+            id="download-clean-btn"
+            href="#"
+            class="pointer-events-none inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-semibold text-slate-400 opacity-50 transition hover:border-emerald-500/50 hover:bg-emerald-500/15 hover:text-emerald-200"
+          >
+            <i class="fa-solid fa-download"></i>
+            Tải WAV Sạch
+          </a>
+        </div>
+      </div>
+
+      <!-- Telemetry Cards -->
+      <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+          <p class="text-[11px] text-slate-400">Mô hình sử dụng</p>
+          <p id="stat-model" class="mt-1 truncate font-mono text-xs font-semibold text-cyan-300">--</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+          <p class="text-[11px] text-slate-400">Tần số lấy mẫu</p>
+          <p id="stat-samplerate" class="mt-1 font-mono text-xs font-semibold text-white">--</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+          <p class="text-[11px] text-slate-400">Thời lượng</p>
+          <p id="stat-duration" class="mt-1 font-mono text-xs font-semibold text-white">--</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+          <p class="text-[11px] text-slate-400">Thời gian xử lý</p>
+          <p id="stat-elapsed" class="mt-1 font-mono text-xs font-semibold text-emerald-300">--</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Jobs List -->
+    <section class="rounded-2xl border border-slate-800 bg-[#111827]/90 p-5 shadow-xl shadow-black/20">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-base font-bold text-white">Bản ghi gần đây</h2>
+        <a href="/history" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300">
+          Xem tất cả &rarr;
+        </a>
+      </div>
+
+      <div id="recent-jobs-list" class="space-y-2.5">
+        {% if recent_jobs %}
+          {% for job in recent_jobs[:5] %}
+          <div
+            data-job-id="{{ job.id }}"
+            class="job-row flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/60 px-3.5 py-2.5 transition hover:border-slate-600"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <p class="truncate text-sm font-semibold text-slate-200">{{ job.original_filename }}</p>
+                {% if job.status == 'completed' %}
+                  <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">Hoàn tất</span>
+                {% elif job.status == 'failed' %}
+                  <span class="rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] text-rose-300">Lỗi</span>
+                {% else %}
+                  <span class="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">Đang chạy</span>
+                {% endif %}
+              </div>
+              <p class="mt-0.5 font-mono text-[11px] text-slate-400">
+                {{ job.model_used or job.requested_model }}
+                {% if job.processing_time_sec %} • {{ job.processing_time_sec }}s{% endif %}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="load-job-btn shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300"
+            >
+              Mở A/B
+            </button>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p id="empty-recent-msg" class="rounded-xl border border-dashed border-slate-800 py-6 text-center text-xs text-slate-500">
+            Chưa có bản thu nào được xử lý. Hãy tải lên file âm thanh đầu tiên!
+          </p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Hidden Audio Elements for Synchronized A/B Playback -->
+<audio id="audio-before" preload="auto" class="hidden"></audio>
+<audio id="audio-after" preload="auto" class="hidden"></audio>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.__INITIAL_JOBS__ = {{ recent_jobs | tojson }};
+</script>
+<script src="/static/js/studio.js"></script>
+{% endblock %}
