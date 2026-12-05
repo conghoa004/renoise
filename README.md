@@ -1,25 +1,28 @@
-# Speech & Vocal Noise Reduction with MossFormer2
+# RENOISE Studio — Speech & Vocal Noise Reduction
 
 **English** | [Tiếng Việt](README_VI.md)
 
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-MVC-009688.svg)](https://fastapi.tiangolo.com/)
 [![Model](https://img.shields.io/badge/Model-MossFormer2__SE__48K-brightgreen.svg)](https://github.com/modelscope/ClearerVoice-Studio)
 [![Audio](https://img.shields.io/badge/Audio-48kHz%20Full--Band-orange.svg)](#)
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey.svg)](#)
 
-A high-fidelity speech enhancement and background noise suppression pipeline powered by **[ClearVoice](https://github.com/modelscope/ClearerVoice-Studio)** and the state-of-the-art **MossFormer2_SE_48K** deep learning model.
-
-This project delivers studio-quality, monophonic speech denoising at a **48 kHz** sampling rate, making it ideal for podcast cleanups, vocal recordings, audio post-production, and AI voice pre-processing.
+A full-stack **FastAPI MVC** web application and modular pipeline for high-fidelity speech enhancement and background noise suppression at **48 kHz**. Built with **Tailwind CSS**, **Font Awesome**, and **Google Fonts** (`Plus Jakarta Sans` & `JetBrains Mono`), supporting both **[ClearVoice](https://github.com/modelscope/ClearerVoice-Studio)** deep learning models (`MossFormer2_SE_48K`) and a built-in **Spectral Gate DSP** engine.
 
 ---
 
 ## Key Features
 
-- **48 kHz High-Definition Audio**: Operates across the full acoustic frequency range (0–24 kHz) to preserve natural vocal timbre and avoid muffled outputs.
-- **State-of-the-Art Architecture**: Uses **MossFormer2**, a recurrent, transformer-based neural network optimized for long-range sequence modeling and acoustic feature separation.
-- **Zero-Config Model Management**: Pre-trained model checkpoints are automatically downloaded from ModelScope/HuggingFace on the first run.
-- **Modular Pipeline**: Structured step-by-step notebook format (configuration, validation, model loading, inference, and in-notebook audio playback).
-- **Google Colab & Local Ready**: Compatible with standard Python virtual environments and cloud GPU runtimes.
+- **Modern MVC Web Studio**: Clean separation of Models, Services, Controllers, and Jinja2 Views styled with Tailwind CSS, Font Awesome 6, and Google Fonts.
+- **Real-Time A/B Audio Comparator**: Dual synchronized waveform canvases (input vs. denoised output) with click-to-seek scrubbing and seamless mid-playback A/B switching.
+- **Flexible Audio Input**: Drag-and-drop file upload (`.wav`, `.mp3`, `.flac`, `.ogg`, `.m4a`, `.webm` up to 100 MB) plus live **Browser Microphone Recording** (`MediaRecorder`).
+- **Automatic Format Normalization**: Uses `imageio-ffmpeg` / `ffmpeg` to convert uploaded or recorded audio into standard PCM WAV before processing.
+- **Dual Processing Engines**:
+  - **ClearVoice AI**: `MossFormer2_SE_48K`, `FRCRN_SE_16K`, and `MossFormerGAN_SE_16K`.
+  - **Spectral_DSP_48K (Built-in)**: Zero-GPU 75 Hz high-pass filter + adaptive STFT spectral gating in `SciPy`/`NumPy` (works immediately and serves as an automatic fallback when `clearvoice` is not installed).
+- **Persistent Job History**: Stores job metadata, audio telemetry (`sample_rate`, `RMS dB`, `peak dB`, duration), and output WAV files with a dedicated `/history` management view.
+- **Notebook Support**: Includes [remove_noise.ipynb](remove_noise.ipynb) for standalone JupyterLab or Google Colab workflows.
 
 ---
 
@@ -27,8 +30,34 @@ This project delivers studio-quality, monophonic speech denoising at a **48 kHz*
 
 ```text
 RENOISE/
-├── remove_noise.ipynb   # Modular Jupyter notebook for noise reduction
-└── README.md            # Project documentation and guide
+├── main.py                              # FastAPI / Uvicorn entry point
+├── requirements.txt                     # Python dependencies
+├── remove_noise.ipynb                   # Standalone Jupyter notebook (Colab / Local)
+├── README.md                            # English documentation
+├── README_VI.md                         # Vietnamese documentation
+├── app/
+│   ├── __init__.py                      # FastAPI app factory & static/router wiring
+│   ├── config.py                        # Paths, upload limits, allowed formats & defaults
+│   ├── dependencies.py                  # Shared repository & audio_service instances
+│   ├── audio_service.py                 # Audio conversion, metadata, waveforms & denoising
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── audio.py                     # Pydantic schemas & JSON-backed JobRepository
+│   ├── controllers/
+│   │   ├── __init__.py
+│   │   ├── web_controller.py            # HTML view routes (/ and /history)
+│   │   └── api_controller.py            # REST API (/api/denoise, /api/jobs, /api/audio...)
+│   ├── views/
+│   │   ├── base.html                    # Base layout (Tailwind, Font Awesome, Google Fonts)
+│   │   ├── index.html                   # Main Studio & A/B Comparator view
+│   │   └── history.html                 # Processing history management view
+│   └── static/
+│       └── js/
+│           └── studio.js                # Upload, mic capture, polling & waveform player
+└── storage/                             # Auto-created runtime storage
+    ├── uploads/                         # Original & normalized WAV inputs
+    ├── outputs/                         # Cleaned WAV outputs (*_clean.wav)
+    └── jobs.json                        # Persistent job history store
 ```
 
 ---
@@ -37,96 +66,76 @@ RENOISE/
 
 ### 1. Prerequisites
 
-- Python 3.8 – 3.10
-- GPU with CUDA support (recommended for faster processing, but CPU is also supported)
-- `ffmpeg` or `libsndfile` installed on your system
+- Python 3.10+ (tested on Python 3.12)
+- `ffmpeg` (bundled automatically via `imageio-ffmpeg` in `requirements.txt`)
+- *(Optional)* CUDA-enabled GPU for faster ClearVoice neural inference
 
 ### 2. Installation
 
-Install `clearvoice` and the required audio processing packages:
+```bash
+pip install -r requirements.txt
+```
+
+*(Optional)* Install `clearvoice` to enable deep learning models (`MossFormer2_SE_48K`, `FRCRN_SE_16K`, `MossFormerGAN_SE_16K`):
 
 ```bash
 pip install clearvoice
-pip install soundfile librosa numpy
 ```
+
+> **Note**: Without `clearvoice`, the web app runs out of the box using the built-in **Spectral_DSP_48K** engine.
+
+### 3. Run the Web Application
+
+```bash
+python main.py
+```
+
+Or run via Uvicorn directly:
+
+```bash
+uvicorn app:app --reload --host 127.0.0.1 --port 8000
+```
+
+Open in your browser:
+- **Studio**: `http://127.0.0.1:8000/`
+- **History**: `http://127.0.0.1:8000/history`
+- **Swagger API Docs**: `http://127.0.0.1:8000/docs`
 
 ---
 
-## Usage Guide
+## REST API Endpoints
 
-### Method 1: Using the Jupyter Notebook (`remove_noise.ipynb`)
-
-1. Open `remove_noise.ipynb` in **JupyterLab**, **VS Code**, or upload it to **Google Colab**.
-2. Run the cells sequentially:
-   - **Cell 1**: Installs dependencies.
-   - **Cell 2**: Configure audio paths (`INPUT_FILE`, `OUTPUT_FILE`, and `MODEL`).
-   - **Cell 3**: Validates the input audio file existence.
-   - **Cell 4**: Loads the pre-trained `MossFormer2_SE_48K` model weights into memory.
-   - **Cell 5**: Executes noise reduction inference.
-   - **Cell 6**: Exports the clean output audio.
-   - **Cell 7**: Audio preview widget to play and compare before/after tracks directly.
-
-### Method 2: Python Script Example
-
-You can also run the pipeline in a standalone Python script:
-
-```python
-import os
-import time
-from clearvoice import ClearVoice
-
-# Configuration
-INPUT_FILE = "path/to/your/recording.wav"
-OUTPUT_FILE = "vocal_clean.wav"
-MODEL = "MossFormer2_SE_48K"
-
-# Verify input
-if not os.path.isfile(INPUT_FILE):
-    raise FileNotFoundError(f"Input file not found: {INPUT_FILE}")
-
-# Initialize model
-enhancer = ClearVoice(
-    task="speech_enhancement",
-    model_names=[MODEL]
-)
-
-# Process audio
-print("Denoising audio...")
-output_wav = enhancer(input_path=INPUT_FILE, online_write=False)
-
-# Save result
-enhancer.write(output_wav, output_path=OUTPUT_FILE)
-print(f"Clean audio saved to: {os.path.abspath(OUTPUT_FILE)}")
-```
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Check `clearvoice`, `ffmpeg` readiness, and available models. |
+| `POST` | `/api/denoise` | Upload audio (`multipart/form-data`) and enqueue background denoising (`202 Accepted`). |
+| `GET` | `/api/jobs` | List recent denoising jobs. |
+| `GET` | `/api/jobs/{job_id}` | Get job status, audio metadata, and downsampled waveform peaks. |
+| `GET` | `/api/audio/{kind}/{job_id}` | Stream `input` or `output` audio for A/B playback. |
+| `GET` | `/api/download/{job_id}` | Download the cleaned WAV file (`<filename>_clean.wav`). |
+| `DELETE` | `/api/jobs/{job_id}` | Delete a job record and its stored audio files. |
 
 ---
 
-## Configuration Options
+## Supported Models
 
-| Parameter | Type | Default | Description |
+| Model ID | Engine | Sample Rate | Description |
 | :--- | :--- | :--- | :--- |
-| `INPUT_FILE` | `str` | `"/content/ghiam.wav"` | Path to the source noisy audio recording (`.wav` format recommended). |
-| `OUTPUT_FILE`| `str` | `"vocal_clean.wav"` | Path where the enhanced, cleaned audio will be saved. |
-| `MODEL` | `str` | `"MossFormer2_SE_48K"`| Speech enhancement model checkpoint name (48 kHz monophonic). |
+| `MossFormer2_SE_48K` | ClearVoice AI | 48 kHz | Studio-grade full-band speech enhancement model (requires `clearvoice`). |
+| `FRCRN_SE_16K` | ClearVoice AI | 16 kHz | Lightweight, fast speech denoising model (requires `clearvoice`). |
+| `MossFormerGAN_SE_16K` | ClearVoice AI | 16 kHz | GAN-based enhancement for harsh background noise (requires `clearvoice`). |
+| `Spectral_DSP_48K` | Built-in DSP | 48 kHz | Pure SciPy/NumPy high-pass + STFT spectral gating, ready out of the box. |
 
 ---
 
-## Performance & Recommendations
+## Jupyter Notebook (`remove_noise.ipynb`)
 
-- **Audio Format**: Uncompressed 16-bit or 24-bit PCM `.wav` files provide optimal processing speed and quality.
-- **Sampling Rate**: The model internally resamples and outputs at 48 kHz.
-- **GPU Acceleration**: A modern GPU (e.g., NVIDIA T4, RTX 3060 or higher) provides real-time or faster-than-real-time enhancement. CPU inference is supported but requires more time for longer tracks.
-- **First-Time Execution**: On initial startup, the library will fetch pre-trained weights (~a few hundred megabytes). Subsequent runs will load locally cached weights instantly.
+For batch or cloud GPU execution on **Google Colab** or **JupyterLab**, open [remove_noise.ipynb](remove_noise.ipynb) and run cells sequentially to install `clearvoice`, configure paths, load `MossFormer2_SE_48K`, denoise, export, and preview audio.
 
 ---
 
-## References & Acknowledgments
+## References & License
 
 - **ClearerVoice-Studio**: [ModelScope ClearerVoice Studio GitHub](https://github.com/modelscope/ClearerVoice-Studio)
 - **MossFormer2 Paper**: *MossFormer2: Combining Recurrent and Self-Attention Mechanisms for Speech Enhancement and Separation.*
-
----
-
-## License
-
-This project is licensed under the Apache 2.0 License. Refer to the model upstream repository for model weight licensing terms.
+- **License**: Apache 2.0. Refer to the ClearVoice upstream repository for model weight licensing terms.
